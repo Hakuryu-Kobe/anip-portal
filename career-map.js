@@ -1,5 +1,5 @@
 // Career Map v4.1 extension — preserves existing localStorage data.
-const CAREER_MAP_VERSION='4.1';
+const CAREER_MAP_VERSION='4.3';
 const careerMapSeed=[
  {name:'MURC',fullName:'三菱UFJリサーチ&コンサルティング',group:'A',rank:'A1',priority:5,status:'Researching',fit:['Economic Security','Policy Research','Trade / Rules'],workflow:{research:5,scenario:4,response:5,recommend:4},access:'◎ 専門分野別の政策研究採用',themeFit:'◎',notes:'経済安全保障が採用上の専門領域として明示。若手が①〜④をどこまで一貫して担当するか確認。',questions:'案件開始→調査設計→情報・データ収集→分析→政策オプション→顧客説明の実際の流れと、若手の担当範囲は？'},
  {name:'MRI',fullName:'三菱総合研究所',group:'A',rank:'A1',priority:5,status:'Researching',fit:['Economic Security','Supply Chain','Geopolitical Risk'],workflow:{research:5,scenario:5,response:5,recommend:4},access:'○ 研究員・コンサルタント採用／配属要確認',themeFit:'◎',notes:'地政学リスク→SC可視化→影響評価→シミュレーション→対応策が研究関心に近い。',questions:'研究とコンサルの比率、研究背景・本人希望が配属へ反映される程度、学生時の希望と実際の担当の差は？'},
@@ -27,24 +27,61 @@ function ensureCareerMap(){
  save();
 }
 
+
+const decemberTargets=[
+ ['MURC','S',5,'政策研究員・経済財政政策','専門分野別採用を確認する',[5,5,5,5,5,4,null,null,null]],
+ ['MRI','S',5,'フロンティア政策・安全保障政策','希望部門への配属を確認する',[5,5,4,5,5,4,null,null,null]],
+ ['NRI','C',2,'政策コンサルティング','専門配属経路を確認する',[4,4,2,4,3,3,null,null,null]],
+ ['PwC Security','A',5,'安全保障戦略コンサルタント','専門新卒採用実績あり。対象年度は要確認',[5,4,5,4,4,4,null,null,5]],
+ ['Control Risks','A（条件付き）',4,'Researcher / Geopolitical & Country Risk','修士修了直後の応募可否を確認',[5,4,4,5,4,5,null,null,null]],
+ ['EY Risk','B',3,'Geoeconomics Strategy (GES)','専門新卒採用未確認',[5,5,null,5,4,5,null,null,null]],
+ ['Deloitte','B',3,'スペース アンド セキュリティ','専門新卒採用未確認',[5,5,null,5,4,5,null,null,null]],
+ ['KPMG SRS','B',3,'経済安全保障・地政学リスク コンサルタント／リサーチャー','専門新卒採用未確認',[5,4,null,5,5,4,null,null,null]],
+ ['Eurasia Group','B',3,'Analyst / Research Associate','日本勤務の若手分析職を監視',[5,5,null,5,4,5,null,null,null]],
+ ['PwC Intelligence','B',3,'専門研究職','新卒・若手研究職を監視',null],
+ ['EIU','C',2,'国際政治経済分析','日本勤務の専門若手職を探索',null],
+ ['Oxford Economics','C',2,'マクロ経済分析','日本勤務の専門若手職を探索',null],
+ ['Kroll','C',2,'インテリジェンス','日本勤務の専門若手職を探索',null],
+ ['MBB specialist research','C',2,'地政学専門リサーチ職','一般採用はD、専門職のみ監視',null]
+];
+const decemberAxes=['研究・専門領域','業務内容','採用・配属形態','スキルとの適合性','専門性・キャリア形成','国際性','労働環境','入社難易度','待遇'];
+const decemberWeights=[5,5,5,4,4,3,4,3,2];
+function applyDecemberTargets(){
+ const migrate=state.decemberCareerVersion!=='2026-12-03';
+ decemberTargets.forEach(([name,tier,priority,role,access,scores])=>{
+ let h=state.hosts.find(x=>x.name===name||({MURC:'三菱UFJリサーチ&コンサルティング',MRI:'三菱総合研究所',NRI:'野村総合研究所'}[name]===x.name));
+ if(!h){h={id:uid(),name,fullName:name,group:['Control Risks','Eurasia Group','EIU','Oxford Economics','Kroll'].includes(name)?'D':'B',rank:tier,priority,status:'To Research',fit:['Geopolitical Risk','Economic Security'],fitScores:{economicSecurity:3,quantitative:3,irMethods:3,japan:3,policy:3,learning:3},links:[],interest:'',learn:'',notes:'2026年12月比較の候補。募集条件は要確認。'};state.hosts.push(h);}
+ if(migrate){h.priority=priority;h.decemberTier=tier;h.decemberRole=role;h.decemberAccess=access;h.decemberScores=scores;}
+ });
+ state.decemberCareerVersion='2026-12-03';save();
+}
+function decemberDetail(h){
+ if(!h.decemberTier)return '';
+ const scores=h.decemberScores;
+ const weight=scores?decemberWeights.reduce((n,w,i)=>n+(scores[i]==null?0:w),0):0;
+ const total=scores?decemberWeights.reduce((n,w,i)=>n+w*(scores[i]??0),0):0;
+ return '<div class="note-box"><strong>2026年12月 応募優先度 '+esc(h.decemberTier)+'</strong><div>'+esc(h.decemberRole)+'</div><div class="row-sub">'+esc(h.decemberAccess)+'</div>'+(weight?'<div class="row-sub">暫定適合度 '+(total/(5*weight)*100).toFixed(1)+' / 100 · カバー率 '+(weight/35*100).toFixed(1)+'%</div><div class="tags">'+decemberAxes.map((a,i)=>'<span class="tag">'+esc(a)+' '+(scores[i]??'N/A')+'（重み'+decemberWeights[i]+'）</span>').join('')+'</div>':'')+'<div class="row-sub">過去の比較に基づく暫定評価。募集・給与の再確認が必要。一般コンサル採用はD。</div></div>';
+}
+
 let careerGroupFilter='ALL';
-const groupLabel=g=>({A:'A 政策・総合シンクタンク',B:'B 経済安保・安全保障コンサル',C:'C 公的・安全保障研究'}[g]||'Other / ANIP');
+const groupLabel=g=>({A:'A 政策・総合シンクタンク',B:'B 経済安保・安全保障コンサル',C:'C 公的・安全保障研究',D:'D 地政学インテリジェンス'}[g]||'Other / ANIP');
 const flowDots=h=>{const w=h.workflow||{};return [['①調査',w.research],['②シナリオ',w.scenario],['③対応策',w.response],['④提言',w.recommend]].map(([k,v])=>`<span class="tag">${k} ${v?stars(Math.min(5,Number(v))):'—'}</span>`).join('')};
 function setCareerGroup(g){careerGroupFilter=g;renderOrganizations()}
 
 renderOrganizations=function(){
- const groups=['ALL','A','B','C','OTHER'];
- const filtered=state.hosts.filter(h=>careerGroupFilter==='ALL'||(careerGroupFilter==='OTHER'?!['A','B','C'].includes(h.group):h.group===careerGroupFilter));
+ const groups=['ALL','A','B','C','D','OTHER'];
+ const filtered=state.hosts.filter(h=>careerGroupFilter==='ALL'||(careerGroupFilter==='OTHER'?!['A','B','C','D'].includes(h.group):h.group===careerGroupFilter));
  filtered.sort((a,b)=>String(a.group||'Z').localeCompare(String(b.group||'Z'))||String(a.rank||'Z').localeCompare(String(b.rank||'Z'))||(b.priority||0)-(a.priority||0));
- document.getElementById('organizations').innerHTML=`<div class="toolbar"><button class="primary-btn" onclick="orgForm()">+ Organization</button><span class="row-sub">Career Map v${CAREER_MAP_VERSION} · 公開情報→社員訪問→本人評価で更新</span></div><div class="subtabs">${groups.map(g=>`<button class="subtab ${careerGroupFilter===g?'active':''}" onclick="setCareerGroup('${g}')">${g==='ALL'?'All':g==='OTHER'?'ANIP / Other':groupLabel(g)}</button>`).join('')}</div><div class="grid grid-2" style="margin-top:14px">${filtered.map(h=>`<div class="card host-card"><div class="host-top"><div><div class="row-sub">${esc(h.rank||groupLabel(h.group))}</div><h3 class="host-name">${esc(h.name)}</h3><div class="row-sub">${esc(h.fullName||'')}</div></div><span class="stars">${stars(h.priority)}</span></div><div class="tags"><span class="tag">${esc(groupLabel(h.group))}</span>${h.themeFit?`<span class="tag">Theme ${esc(h.themeFit)}</span>`:''}${(h.fit||[]).slice(0,4).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="host-notes">${esc(h.notes||'')}</div>${h.workflow?`<div class="tags" style="margin-top:10px">${flowDots(h)}</div>`:''}${h.access?`<div class="note-box" style="margin-top:10px"><strong>Recruitment Access</strong><div class="row-sub">${esc(h.access)}</div></div>`:''}<div class="list-row"><span class="badge ${statusClass(h.status)}">${esc(h.status||'')}</span><div class="action-row"><button class="small-btn" onclick="careerOrgDetail('${h.id}')">Career Detail</button><button class="small-btn" onclick="orgForm('${h.id}')">Edit Basic</button></div></div></div>`).join('')||'<div class="empty">No organizations in this group</div>'}</div>`;
+ document.getElementById('organizations').innerHTML=`<div class="toolbar"><button class="primary-btn" onclick="orgForm()">+ Organization</button><span class="row-sub">Career Map v${CAREER_MAP_VERSION} · 公開情報→社員訪問→本人評価で更新</span></div><div class="subtabs">${groups.map(g=>`<button class="subtab ${careerGroupFilter===g?'active':''}" onclick="setCareerGroup('${g}')">${g==='ALL'?'All':g==='OTHER'?'ANIP / Other':groupLabel(g)}</button>`).join('')}</div><div class="grid grid-2" style="margin-top:14px">${filtered.map(h=>`<div class="card host-card"><div class="host-top"><div><div class="row-sub">${esc(h.decemberTier?'応募優先度 '+h.decemberTier:h.rank||groupLabel(h.group))}</div><h3 class="host-name">${esc(h.name)}</h3><div class="row-sub">${esc(h.fullName||'')}</div></div><span class="stars">${stars(h.priority)}</span></div><div class="tags"><span class="tag">${esc(groupLabel(h.group))}</span>${h.themeFit?`<span class="tag">Theme ${esc(h.themeFit)}</span>`:''}${(h.fit||[]).slice(0,4).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div><div class="host-notes">${esc(h.notes||'')}</div>${h.workflow?`<div class="tags" style="margin-top:10px">${flowDots(h)}</div>`:''}${h.access?`<div class="note-box" style="margin-top:10px"><strong>Recruitment Access</strong><div class="row-sub">${esc(h.access)}</div></div>`:''}<div class="list-row"><span class="badge ${statusClass(h.status)}">${esc(h.status||'')}</span><div class="action-row"><button class="small-btn" onclick="careerOrgDetail('${h.id}')">Career Detail</button><button class="small-btn" onclick="orgForm('${h.id}')">Edit Basic</button></div></div></div>`).join('')||'<div class="empty">No organizations in this group</div>'}</div>`;
 }
 
 function careerOrgDetail(id){
  const h=state.hosts.find(x=>x.id===id);if(!h)return;
  const raw=state.organizationNotes[id]||'';
- openModal(`<div class="row-sub">${esc(h.rank||'')} · ${esc(groupLabel(h.group))}</div><h2>${esc(h.name)}</h2><div class="row-sub">${esc(h.fullName||'')}</div><h4>Theme Fit / Priority</h4><div class="note-box">Theme Fit: <strong>${esc(h.themeFit||'—')}</strong> · Priority: <span class="stars">${stars(h.priority)}</span></div><h4>①〜④ Workflow Fit</h4><div class="tags">${flowDots(h)}</div><h4>Public-information assessment</h4><div class="note-box">${esc(h.notes||'')}</div><h4>Recruitment Access</h4><div class="note-box">${esc(h.access||'要確認')}</div><h4>社員・研究員訪問で確認</h4><textarea id="career-question" class="textarea">${esc(h.questions||'')}</textarea><h4>訪問後メモ / Raw Notes</h4><textarea id="career-raw" class="textarea" style="min-height:150px">${esc(raw)}</textarea><div class="form-actions"><button class="primary-btn" onclick="saveCareerDetail('${id}')">Save</button></div>`);
+ openModal(`<div class="row-sub">${esc(h.rank||'')} · ${esc(groupLabel(h.group))}</div><h2>${esc(h.name)}</h2><div class="row-sub">${esc(h.fullName||'')}</div><h4>Theme Fit / Priority</h4><div class="note-box">Theme Fit: <strong>${esc(h.themeFit||'—')}</strong> · Priority: <span class="stars">${stars(h.priority)}</span></div>${decemberDetail(h)}<h4>①〜④ Workflow Fit</h4><div class="tags">${flowDots(h)}</div><h4>Public-information assessment</h4><div class="note-box">${esc(h.notes||'')}</div><h4>Recruitment Access</h4><div class="note-box">${esc(h.access||'要確認')}</div><h4>社員・研究員訪問で確認</h4><textarea id="career-question" class="textarea">${esc(h.questions||'')}</textarea><h4>訪問後メモ / Raw Notes</h4><textarea id="career-raw" class="textarea" style="min-height:150px">${esc(raw)}</textarea><div class="form-actions"><button class="primary-btn" onclick="saveCareerDetail('${id}')">Save</button></div>`);
 }
 function saveCareerDetail(id){const h=state.hosts.find(x=>x.id===id);if(h)h.questions=document.getElementById('career-question').value;state.organizationNotes[id]=document.getElementById('career-raw').value;save();closeModal();renderOrganizations()}
 
 ensureCareerMap();
+applyDecemberTargets();
 render();
